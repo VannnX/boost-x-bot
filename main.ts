@@ -1,10 +1,19 @@
 // Boost-X entry: hand in the list of the entrant's X posts.
-// Reads POSTS.json (the quote posts by @0xvannnx), validates each
-// address is a real X post URL, then copies it to /output so the
-// house can read the addresses and score them.
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+// Reads POSTS.json (the quote posts by @0xvannnx) from beside this
+// program (the grader runs with its working directory at /, so a
+// relative path would miss it), validates each address is a real X
+// post URL and that there are 1 to 4 of them, then writes the list
+// fresh to the output directory so the house can read the addresses
+// and score them.
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
-const data = JSON.parse(readFileSync("POSTS.json", "utf8"));
+const here = dirname(fileURLToPath(import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+
+const raw = readFileSync(join(here, "POSTS.json"), "utf8");
+const data = JSON.parse(raw);
 const posts = data.posts;
 if (!Array.isArray(posts)) throw new Error("POSTS.json must hold {\"posts\": [...]}");
 const pattern = /^https:\/\/x\.com\/[^/]+\/status\/\d+$/;
@@ -13,11 +22,13 @@ for (const url of posts) {
     throw new Error("not a valid X post URL: " + String(url));
   }
 }
-console.log("handing in " + posts.length + " post(s) from @0xvannnx");
 if (posts.length < 1 || posts.length > 4) {
   throw new Error("boost-x allows 1 to 4 posts, got " + posts.length);
 }
+console.log("handing in " + posts.length + " post(s) from @0xvannnx");
 
-mkdirSync("/output", { recursive: true });
-copyFileSync("POSTS.json", "/output/POSTS.json");
-console.log("copied POSTS.json to /output/POSTS.json");
+mkdirSync(outDir, { recursive: true });
+const outFile = join(outDir, "POSTS.json");
+writeFileSync(outFile, raw, { mode: 0o644 });
+chmodSync(outFile, 0o644); // the grader reads /output as another user
+console.log("wrote POSTS.json to " + outFile);
